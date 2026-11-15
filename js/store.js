@@ -24,6 +24,7 @@
       owned: ['nitro'],
       games: {},
       badges: {},
+      casino: { wagered: 0, payout: 0, profit: 0, best: 0, plays: 0 },
       daily: { date: '', id: '', done: false }
     };
   }
@@ -50,6 +51,14 @@
         if (data.owned.indexOf('nitro') < 0) data.owned.unshift('nitro');
         data.owned = data.owned.filter(function (id) { return C.skins.has(id); });
         if (!C.skins.has(data.skin) || data.owned.indexOf(data.skin) < 0) data.skin = 'nitro';
+        if (!data.casino || typeof data.casino !== 'object') {
+          data.casino = fresh().casino;
+        } else {
+          var empty = fresh().casino;
+          Object.keys(empty).forEach(function (k) {
+            if (typeof data.casino[k] !== 'number' || !isFinite(data.casino[k])) data.casino[k] = empty[k];
+          });
+        }
         data.v = 2;
       } catch (e) {
         data = fresh();
@@ -123,6 +132,15 @@
       d.ringsTotal += n;
       this.save();
       return d.rings;
+    },
+    spendRings: function (n) {
+      var d = this.get();
+      n = Math.max(0, Math.round(n || 0));
+      if (n <= 0) return { ok: false, reason: 'min', rings: d.rings };
+      if (d.rings < n) return { ok: false, reason: 'poor', need: n - d.rings, rings: d.rings };
+      d.rings -= n;
+      this.save();
+      return { ok: true, rings: d.rings };
     },
     owns: function (id) {
       return this.get().owned.indexOf(id) >= 0;

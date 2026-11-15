@@ -1,7 +1,7 @@
 /* Nitro service worker · cache-first para jugar sin conexión */
 'use strict';
 
-var VERSION = 'nitro-v3';
+var VERSION = 'nitro-v4';
 var CORE = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ var CORE = [
   './js/store.js',
   './js/online.js',
   './js/audio.js',
+  './js/casino.js',
   './js/nitro.js',
   './js/main.js',
   './js/games/adivina.js',
@@ -42,7 +43,11 @@ var CORE = [
   './js/games/anillos.js',
   './js/games/turbillo.js',
   './js/games/caos.js',
-  './js/games/laberinto.js'
+  './js/games/laberinto.js',
+  './js/games/blackjack.js',
+  './js/games/ruleta.js',
+  './js/games/dados.js',
+  './js/games/tragamonedas.js'
 ];
 
 self.addEventListener('install', function (e) {

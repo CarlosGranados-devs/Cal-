@@ -18,7 +18,8 @@
     ['reflejos', 'reflejos'],
     ['arcade', 'arcade'],
     ['palabras', 'palabras'],
-    ['estrategia', 'estrategia']
+    ['estrategia', 'estrategia'],
+    ['casino', 'casino']
   ];
 
   var ICONS = {
@@ -57,8 +58,15 @@
     { id: 'rings500', name: 'Marea dorada', desc: 'Junta 500 anillos', test: function (s) { return s.ringsTotal >= 500; } },
     { id: 'skin1', name: 'Look nuevo', desc: 'Compra tu primera skin', test: function (s) { return s.owned.length >= 2; } },
     { id: 'skin5', name: 'Armario lleno', desc: 'Ten 5 skins', test: function (s) { return s.owned.length >= 5; } },
-    { id: 'skinall', name: 'Coleccionista de looks', desc: 'Consigue todas las skins', test: function (s) { return s.owned.length >= C.skins.list.length; } }
+    { id: 'skinall', name: 'Coleccionista de looks', desc: 'Consigue todas las skins', test: function (s) { return s.owned.length >= C.skins.list.length; } },
+    { id: 'casino1', name: 'Mesa caliente', desc: 'Haz tu primera apuesta en el casino', test: function (s) { return s.casino && s.casino.plays >= 1; } },
+    { id: 'casino100', name: 'Suerte de Nitro', desc: 'Gana 100 anillos en el casino', test: function (s) { return s.casino && s.casino.profit >= 100; } },
+    { id: 'casinojack', name: 'Jackpot', desc: 'Gana 250 anillos en una sola apuesta', test: function (s) { return s.casino && s.casino.best >= 250; } }
   ];
+
+  function dailyPool() {
+    return C.games.filter(function (g) { return g.tag !== 'casino'; });
+  }
 
   function checkBadges(ev) {
     var st = S.get();
@@ -154,7 +162,7 @@
     var st = S.get();
     var lv = S.levelInfo(st.xp);
     var stats = S.stats();
-    var daily = S.dailyChallenge(C.games);
+    var daily = S.dailyChallenge(dailyPool());
     var dailyDef = C.games.filter(function (g) { return g.id === daily.id; })[0];
     $app.innerHTML = '';
     document.body.classList.remove('in-game');
@@ -276,7 +284,7 @@
       var card = h('a', {
         class: 'card',
         href: '#/g/' + def.id,
-        style: { '--i': i, '--c': def.color || '#ff2c2c' },
+        style: { '--i': i, '--c': def.color || '#2f9bff' },
         onclick: function () { fromHub = true; C.audio.play('click'); }
       },
         h('span', { class: 'card-ico', html: C.pixicon(def.icon || ['#.#', '.#.', '#.#']) }),
@@ -322,6 +330,10 @@
       h('div', {}, h('b', { text: x.plays }), h('span', { text: 'partidas' })),
       h('div', {}, h('b', { text: x.wins }), h('span', { text: 'victorias' }))
     ));
+
+    var cas = st.casino || {};
+    var casProfit = cas.profit || 0;
+    body.appendChild(h('p', { class: 'prof-casino', text: 'casino · ' + (cas.plays || 0) + ' apuestas · ' + (casProfit >= 0 ? '+' : '−') + Math.abs(casProfit) + ' ◎ de balance' }));
 
     var bg = h('div', { class: 'badge-grid' });
     C.badges.forEach(function (b) {
@@ -797,16 +809,21 @@
         var rec = S.recordGame(def.id, { win: !!o.win, score: o.score, better: o.better || 'high' });
         var xp = (o.win ? 12 : 4) + (rec.isRecord && o.score != null && !rec.first ? 6 : 0) + (rec.first ? 5 : 0);
         var lvl = S.addXp(xp);
-        var daily = S.dailyChallenge(C.games);
+        var daily = S.dailyChallenge(dailyPool());
         var dailyBonus = 0;
         if (daily.id === def.id && !daily.done) {
           daily.done = true;
           dailyBonus = 20;
           S.save();
         }
-        var baseRings = o.rings != null ? o.rings : (o.win ? 8 : 2);
-        var earned = Math.max(0, Math.round(baseRings + (o.win ? 8 : 2) + (rec.isRecord && o.score != null && !rec.first ? 5 : 0) + dailyBonus));
-        S.addRings(earned);
+        var earned = 0;
+        if (o.noRings) {
+          if (dailyBonus) S.addRings(dailyBonus);
+        } else {
+          var baseRings = o.rings != null ? o.rings : (o.win ? 8 : 2);
+          earned = Math.max(0, Math.round(baseRings + (o.win ? 8 : 2) + (rec.isRecord && o.score != null && !rec.first ? 5 : 0) + dailyBonus));
+          S.addRings(earned);
+        }
         if (C.online.active()) {
           C.online.submitProfile();
           if (o.score != null && isFinite(o.score) && o.score > 0 && ((o.better || 'high') === 'high' || o.win)) {
@@ -826,7 +843,7 @@
             rec.isRecord && o.score != null ? h('div', { class: 'result-rec', text: rec.first ? 'primer registro' : '¡nuevo récord!' }) : null,
             o.msg ? h('p', { class: 'result-msg', text: o.msg }) : null,
             h('p', { class: 'result-say', text: C.say.line(lines, { name: st.name }) }),
-            h('p', { class: 'result-xp', text: '+' + xp + ' xp · +' + earned + ' ◎' + (lvl.up ? ' · ¡nivel ' + lvl.after + '!' : '') }),
+            h('p', { class: 'result-xp', text: '+' + xp + ' xp · ' + (o.noRings ? (Math.round(o.ringDelta || 0) === 0 ? 'apuesta devuelta' : (o.ringDelta > 0 ? '+' : '−') + Math.abs(Math.round(o.ringDelta)) + ' ◎') : '+' + earned + ' ◎') + (lvl.up ? ' · ¡nivel ' + lvl.after + '!' : '') }),
             dailyBonus ? h('div', { class: 'result-daily', text: 'reto del día · +20 anillos' }) : null,
             h('div', { class: 'g-row' },
               h('button', { class: 'g-btn primary', text: 'otra vez', onclick: function () { startGame(def); } }),
